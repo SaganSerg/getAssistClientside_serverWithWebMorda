@@ -52,6 +52,15 @@ const express = require("express"),
   emailGenerator = require("./lib/emailGenerator").emailGenerator,
   path = require("node:path");
 
+// это блок require-ов для работы с web-morda
+const cors = require("cors");
+// const { SmsAero } = require("smsaero");
+
+const { countryTemplates, lifetimeSms } = require("./config.js");
+const { validatePhoneNumber, normalizePhoneNumber } = require("./utils.js");
+const { query, getConnection } = require("./db2.js");
+
+// это окончание блока require-ов для работы с web-morda
 const urlResetPass = "reset"; // это url я вынес в переменную, потому что он используется в двух местах
 
 /* это нужно использовать если нужен будет https без nginx */
@@ -179,10 +188,10 @@ const deleteConnection = (db, connectionsId) => {
 let deleteConnections = setInterval(() => {
   const now = new Date();
   const deleteTokenTime = getTimeForMySQL(
-    now.setMilliseconds(now.getMilliseconds() - tokenExpire * 1000),
+    now.setTime(now.getTime() - tokenExpire * 1000),
   );
   const deleteCookeTime = getTimeForMySQL(
-    now.setMilliseconds(now.getMilliseconds() - sessionCookiesExpirationMM),
+    now.setTime(now.getTime() - sessionCookiesExpirationMM),
   );
   db.run(
     'DELETE FROM connections WHERE time_ < ? AND connection_type = ("unknow" OR "token")',
@@ -649,7 +658,7 @@ OkPacket {
 let smsCodeCleanId = setInterval(() => {
   const now = new Date();
   const req = `DELETE FROM smscodes WHERE smscode_timeLastAttempt < '${getTimeForMySQL(
-    now.setMilliseconds(now.getMilliseconds() - cleanSmsCodeTime),
+    now.setTime(now.getTime() - cleanSmsCodeTime),
   )}'`;
   db.run(req, [], (err, rows) => {
     if (err) return console.log("err cleanSmsCode", err);
@@ -659,7 +668,7 @@ let smsCodeCleanId = setInterval(() => {
 let emailCodeCleanId = setInterval(() => {
   const now = new Date();
   const req = `DELETE FROM emailidentificationсodes WHERE emailidentificationсode_timeLastAttempt < '${getTimeForMySQL(
-    now.setMilliseconds(now.getMilliseconds() - deleteEmailCodeTime),
+    now.setTime(now.getTime() - deleteEmailCodeTime),
   )}'`;
   db.run(req, [], (err, rows) => {
     if (err) return console.log("err cleanSmsCode", err);
@@ -1209,14 +1218,13 @@ app.post("/api/getTokens", (req, res, next) => {
             const selectTelephonesRowsTelephoneId =
               selectTelephonesRows[0].telephone_id;
             const now = new Date();
+            // const timeForCheck = getTimeForMySQL(
+            //       now.setTime(now.getTime() - deleteSmsTime),
+            //     )
+            const timeForCheck = now.setTime(now.getTime() - deleteSmsTime);
             return db.run(
               "SELECT * FROM smscodes WHERE telephone_id = ? AND smscode_timeLastAttempt > ?",
-              [
-                selectTelephonesRowsTelephoneId,
-                getTimeForMySQL(
-                  now.setMilliseconds(now.getMilliseconds() - deleteSmsTime),
-                ),
-              ],
+              [selectTelephonesRowsTelephoneId, timeForCheck],
               (err, selectSmsCodeRows) => {
                 if (err || selectSmsCodeRows.length > 1)
                   return res
@@ -1903,22 +1911,22 @@ app.post("/api/checkLegalDevice", (req, res, next) => {
 app.post("/api/getDeviceParamsByMAC", (req, res, next) => {
   const body = req?.body,
     accessToken = body?.accessToken,
-    deviceMAC =  body?.deviceMAC;
-    if (!accessToken || !deviceMAC) return res.status(400).json(getResponseJSON('0181000'))
+    deviceMAC = body?.deviceMAC;
+  if (!accessToken || !deviceMAC)
+    return res.status(400).json(getResponseJSON("0181000"));
   jwt.verify(accessToken, credentials.tokenSecret, (err, decoded) => {
     if (err) {
-      return res.status(403).json(getResponseJSON('0181001'));
+      return res.status(403).json(getResponseJSON("0181001"));
     }
     db.run(
       "SELECT * FROM users WHERE user_id = ?",
       [decoded.userId],
       (err, selectUsersRows) => {
-        if (err)
-          return res.status(500).json(getResponseJSON('0181002'));
+        if (err) return res.status(500).json(getResponseJSON("0181002"));
         if (selectUsersRows.length > 1)
-          return res.status(500).json(getResponseJSON('0181003'));
+          return res.status(500).json(getResponseJSON("0181003"));
         if (selectUsersRows.length == 0)
-          return res.status(400).json(getResponseJSON('0181004'));
+          return res.status(400).json(getResponseJSON("0181004"));
         if (selectUsersRows[0]["delete_"] === 1)
           return res.status(400).json(getResponseJSON("0181005"));
 
@@ -1928,11 +1936,11 @@ app.post("/api/getDeviceParamsByMAC", (req, res, next) => {
         //     "responseCode": "0030000",
         //     'userName': selectUsersRows[0].user_name ?? "not provided"
         // })
-        
+
         // kuhalkulkjbgjhgjshgcnbvccvxdsgfdhgfjgvbfdsfgdsawqewydfdtjtjhgfjghfbnvcnbvcjgjhgfttygfdsgfdsgfdsgfdsgdfsgfdsgfdsvbvcxxdhgfdhgfd
         const postData = JSON.stringify({
           serverToken,
-          deviceMAC
+          deviceMAC,
         });
         let port;
         let hostname;
@@ -1955,7 +1963,7 @@ app.post("/api/getDeviceParamsByMAC", (req, res, next) => {
             // agent = true;
             break;
           case "development":
-            port = 3333; // второй сервер должен выпускаться 
+            port = 3333; // второй сервер должен выпускаться
             hostname = "localhost";
             rejectUnauthorized = false;
             requestCert = true;
@@ -2003,7 +2011,7 @@ app.post("/api/getDeviceParamsByMAC", (req, res, next) => {
         //     requestCert: true,
         //     agent: false
         // };
-        const request = https.request(remoteServerOptions, (response) => { 
+        const request = https.request(remoteServerOptions, (response) => {
           console.log(`STATUS: ${response.statusCode}`);
           console.log(`HEADERS: ${JSON.stringify(response.headers)}`);
           response.setEncoding("utf-8");
@@ -2071,19 +2079,94 @@ app.post("/api/getDeviceParamsByMAC", (req, res, next) => {
     );
   });
 });
-//
-app.post("/api/setConfig", (req, res, next) => {
+
+async function setConfig({ newVehicle, conf, owner_id, timestamp }) {
+  const conn = await getConnection();
+  try {
+    await conn.begin();
+    const selectConf = await conn.query(
+      "SELECT * FROM conf WHERE owner_id = ? FOR UPDATE",
+      [owner_id],
+    );
+    if (!selectConf.length) {
+      const insertConf = await conn.query(
+        "INSERT INTO conf (conf_json, owner_id) VALUES (?, ?)",
+        [conf, owner_id],
+      );
+      const updateVehicleForLog = await conn.query(
+        "UPDATE vehicleforlog SET vehicleforlog_current = 0 WHERE owner_id = ?",
+        [owner_id],
+      );
+      const insertVehicleForLog = await conn.query(
+        "INSERT INTO vehicleforlog (owner_id) VALUES (?)",
+        [owner_id],
+      );
+      const insertConfForLog = await conn.query(
+        "INSERT INTO confforlog (confforlog_json, vehicleforlog_id, confforlog_timestamp_fromclient) VALUES (?, ?, FROM_UNIXTIME(?))",
+        [conf, insertVehicleForLog.vehicleforlog_id, timestamp],
+      );
+
+      await conn.commit();
+    } else {
+      const updateConf = await conn.query(
+        "UPDATE conf SET conf_json = ?, conf_timestamp = DEFAULT WHERE owner_id = ?",
+        [conf, owner_id],
+      );
+      if (newVehicle) {
+        const updateVehicleForLog = await conn.query(
+          "UPDATE vehicleforlog SET vehicleforlog_current = 0 WHERE owner_id = ?",
+          [owner_id],
+        );
+        const insertVehicleForLog = await conn.query(
+          "INSERT INTO vehicleforlog (owner_id) VALUES (?)",
+          [owner_id],
+        );
+        /* INSERT 
+        OkPacket {
+          fieldCount: 0,
+          affectedRows: 1,
+          insertId: 2,
+          serverStatus: 3,
+          warningCount: 0,
+          message: '',
+          protocol41: true,
+          changedRows: 0
+        }
+
+        */
+        const insertConfForLog = await conn.query(
+          "INSERT INTO confforlog (confforlog_json, vehicleforlog_id, confforlog_timestamp_fromclient) VALUES (?, ?, FROM_UNIXTIME(?))",
+          [conf, insertVehicleForLog.insertId, timestamp],
+        );
+      } else {
+        const insertConfForLog = await conn.query(
+          "INSERT INTO confforlog (confforlog_json, confforlog_timestamp_fromclient, vehicleforlog_id) VALUES (?, FROM_UNIXTIME(?), (SELECT vehicleforlog_id FROM vehicleforlog WHERE owner_id = ? AND  vehicleforlog_current = 1 ORDER BY vehicleforlog_timestamp DESC, vehicleforlog_id DESC LIMIT 1))",
+          [conf, timestamp, owner_id],
+        );
+      }
+    }
+    await conn.commit();
+  } catch (e) {
+    await conn.rollback();
+    throw e;
+  } finally {
+    conn.release();
+  }
+}
+
+app.post("/api/setConfig", async (req, res) => {
   try {
     let body = req?.body,
       accessToken = body?.accessToken,
-      conf = body?.conf;
+      conf = body?.conf,
+      newVehicle = body?.newVehicle;
     if (!accessToken)
       return res.status(200).json({
         result: "ERR",
         description: "the request JSON structure does not match URL",
         responseCode: "0001000",
       });
-    jwt.verify(accessToken, credentials.tokenSecret, (err, decoded) => {
+    jwt.verify(accessToken, credentials.tokenSecret, async (err, decoded) => {
       try {
         if (err) {
           return res.status(200).json({
@@ -2092,128 +2175,51 @@ app.post("/api/setConfig", (req, res, next) => {
             responseCode: "0001001",
           });
         }
-        db.run(
-          "SELECT * FROM users WHERE user_id = ?",
+        const selectUsersRows = await query(
+          `SELECT * FROM users WHERE user_id = ?`,
           [decoded.userId],
-          (err, selectUsersRows) => {
-            // здесь ошибка
-            try {
-              if (err)
-                return res.status(200).json({
-                  result: "ERR",
-                  description: `Something went wrong${addTextInComment(
-                    "ощибка БД SELECT * FROM users WHERE user_id =?",
-                  )}`,
-                  responseCode: "0001003",
-                });
-              if (selectUsersRows.length > 1)
-                return res.status(200).json({
-                  result: "ERR",
-                  description: `Something went wrong${addTextInComment(
-                    "ощибка: после SELECT * FROM users WHERE user_id =? -- selectUsersRows.length > 1",
-                  )}`,
-                  responseCode: "0001003",
-                });
-              if (selectUsersRows.length == 0)
-                return res.status(200).json({
-                  result: "ERR",
-                  description: `Something went wrong${addTextInComment(
-                    "ощибка: после SELECT * FROM users WHERE user_id =? -- selectUsersRows.length == 0",
-                  )}`,
-                  responseCode: "0001003",
-                });
-              if (selectUsersRows[0]["delete_"] === 1)
-                return res.status(400).json(getResponseJSON("0001004"));
-              if (!conf)
-                return res.status(400).json(getResponseJSON("0081000"));
-              if (typeof conf !== "object")
-                return res.status(400).json("0081001");
-              conf = JSON.stringify(conf);
-              db.run(
-                "SELECT owner_id FROM owners WHERE user_id = ?",
-                [decoded.userId],
-                (err, selectOwnersRows) => {
-                  try {
-                    if (err)
-                      return res.status(500).json(getResponseJSON("0001003"));
-                    if (selectOwnersRows.length > 1)
-                      return res.status(500).json(getResponseJSON("0001003"));
-                    if (!selectOwnersRows.length)
-                      return res.status(500).json(getResponseJSON("0001003")); // в данном запросе запись в owners уже должна быть. Записть производиться при запросе getToken
-                    const ownerId = selectOwnersRows[0].owner_id;
-                    db.run(
-                      "SELECT * FROM conf WHERE owner_id = ?",
-                      [ownerId],
-                      (err, selectConfRows) => {
-                        try {
-                          if (err)
-                            return res
-                              .status(500)
-                              .json(getResponseJSON("0001003"));
-                          if (!selectConfRows.length) {
-                            db.run(
-                              "INSERT INTO conf (conf_json, owner_id) VALUES (?, ?)",
-                              [conf, ownerId],
-                              (err, insertConfRows) => {
-                                try {
-                                  if (err)
-                                    return res
-                                      .status(500)
-                                      .json(getResponseJSON("0001003"));
-                                  return res
-                                    .status(200)
-                                    .json(getResponseJSON("0080000"));
-                                } catch (e) {
-                                  return res
-                                    .status(500)
-                                    .json(getResponseJSON("0001003"));
-                                }
-                              },
-                            );
-                          } else {
-                            db.run(
-                              "UPDATE conf SET conf_json = ?, conf_timestamp = DEFAULT WHERE owner_id = ?",
-                              [conf, ownerId],
-                              (err, updateConf) => {
-                                try {
-                                  if (err)
-                                    return res
-                                      .status(500)
-                                      .json(getResponseJSON("0001003"));
-                                  return res
-                                    .status(200)
-                                    .json(getResponseJSON("0080000"));
-                                } catch (e) {
-                                  return res
-                                    .status(500)
-                                    .json(getResponseJSON("0001003"));
-                                }
-                              },
-                            );
-                          }
-                        } catch (e) {
-                          return res
-                            .status(500)
-                            .json(getResponseJSON("0001003"));
-                        }
-                      },
-                    );
-                  } catch (e) {
-                    return res.status(500).json(getResponseJSON("0001003"));
-                  }
-                },
-              );
-            } catch (e) {
-              return res.status(500).json(getResponseJSON("0001003"));
-            }
-          },
         );
+        // ======== пользователь с таким  id отсутствует в базе (возможно был удален )
+        if (!selectUsersRows.length)
+          return res.status(400).json(getResponseJSON("0081002"));
+        if (selectUsersRows[0]["delete_"] === 1)
+          return res.status(400).json(getResponseJSON("0001004"));
+        if (!conf) return res.status(400).json(getResponseJSON("0081000"));
+        if (typeof conf !== "object")
+          return res.status(400).json(getResponseJSON("0081001"));
+        const timestampFromClient = Math.floor(Date.now() / 1000);
+        conf = JSON.stringify(conf);
+        // try {
+          const selectOwnersRows = await query(
+            "SELECT owner_id FROM owners WHERE user_id = ?",
+            [decoded.userId],
+          );
+          if (!selectOwnersRows.length) {
+            return res
+              .status(500)
+              .json(
+                getResponseJSON(
+                  "0001003",
+                  " SELECT owner_id FROM owners WHERE user_id = ?",
+                ),
+              ); // в данном запросе запись в owners уже должна быть. Записть производиться при запросе getToken
+          }
+          const { owner_id } = selectOwnersRows[0];
+          await setConfig({
+            newVehicle,
+            conf,
+            owner_id,
+            timestamp: timestampFromClient,
+          });
+          return res.status(200).json(getResponseJSON("0080000"));
       } catch (e) {
-        return res.status(500).json(getResponseJSON("0001003"));
+        return res
+          .status(500)
+          .json(getResponseJSON("0001003", " ошибка здесь 3"));
       }
     });
   } catch (e) {
-    return res.status(500).json(getResponseJSON("0001003"));
+    return res.status(500).json(getResponseJSON("0001003", " ошибка здесь 4"));
   }
 });
 
@@ -2262,7 +2268,6 @@ app.post("/api/getConfig", (req, res, next) => {
                 });
               if (selectUsersRows[0]["delete_"] === 1)
                 return res.status(400).json(getResponseJSON("0001004"));
-
               db.run(
                 "SELECT owner_id FROM owners WHERE user_id = ?",
                 [decoded.userId],
@@ -3030,7 +3035,7 @@ app.post("/api/getTokenByEmail", (req, res, next) => {
           [
             selectEmailsRows[0].email_id,
             getTimeForMySQL(
-              now.setMilliseconds(now.getMilliseconds() - deleteEmailCodeTime), // надо проверить размерность
+              now.setTime(now.getTime() - deleteEmailCodeTime), // надо проверить размерность
             ),
           ],
           (err, selectEmailIdentificationCodeRows) => {
@@ -3238,7 +3243,7 @@ app.post("/api/getTokenByEmail", (req, res, next) => {
           [
             selectEmailsOwnersRows[0].email_id,
             getTimeForMySQL(
-              now.setMilliseconds(now.getMilliseconds() - deleteEmailCodeTime), // надо проверить размерность
+              now.setTime(now.getTime() - deleteEmailCodeTime), // надо проверить размерность
             ),
           ],
           (err, selectEmailIdentificationCodeRows) => {
@@ -3737,6 +3742,281 @@ app.post("/loggingTPS", (req, res, next) => {
     return res.status(500).json(getResponseJSON("0001003"));
   }
 });
+
+// это код для работы web-morda
+// --- SMS Aero ---
+const SMSAERO_EMAIL = process.env.SMSAERO_EMAIL || loginForSMS;
+const SMSAERO_API_KEY = process.env.SMSAERO_API_KEY || keyForSMS;
+const smsClient = new SmsAero(SMSAERO_EMAIL, SMSAERO_API_KEY);
+
+// Генерация 5-значного кода
+function generateAccessCode() {
+  return String(Math.floor(10000 + Math.random() * 90000));
+}
+
+// Отправка SMS через smsaero
+async function sendSms(phoneDigits, code) {
+  try {
+    const response = await smsClient.send(phoneDigits, `Ваш код: ${code}`);
+    console.log("[SMSAERO] sent:", response);
+    return response;
+  } catch (error) {
+    console.error("[SMSAERO] error:", error);
+    throw error;
+  }
+}
+// Через lifetimeSms проверить, не подтвердился ли телефон,
+// и, если нет — почистить «висящие» записи.
+function scheduleCleanup(supervisorPhoneId) {
+  setTimeout(async () => {
+    try {
+      // 1. Удаляем запись с кодом
+      await query(
+        "DELETE FROM supervisor__phone__accesscode WHERE supervisor__phone_id = ?",
+        [supervisorPhoneId],
+      );
+
+      // 2. Получаем supervisor_id и флаг подтверждения
+      const rows = await query(
+        "SELECT supervisor_id, supervisor__phone_confirmed FROM supervisor__phone WHERE supervisor__phone_id = ?",
+        [supervisorPhoneId],
+      );
+      if (!rows.length) return;
+
+      const { supervisor_id, supervisor__phone_confirmed } = rows[0];
+
+      if (Number(supervisor__phone_confirmed) === 0) {
+        // 3. Телефон так и не подтверждён — удаляем
+        await query(
+          "DELETE FROM supervisor__phone WHERE supervisor__phone_id = ?",
+          [supervisorPhoneId],
+        );
+
+        // 4. Есть ли e-mail у этого supervisor?
+        const emails = await query(
+          "SELECT supervisor__email_id FROM supervisor__email WHERE supervisor_id = ?",
+          [supervisor_id],
+        );
+        if (emails.length === 0) {
+          // 5. Удаляем supervisor
+          await query("DELETE FROM supervisor WHERE supervisor_id = ?", [
+            supervisor_id,
+          ]);
+        }
+      }
+    } catch (e) {
+      console.error("[CLEANUP] error:", e.message);
+    }
+  }, lifetimeSms);
+}
+app.post("/api/web/getSMS", async (req, res) => {
+  const telephoneNumber = req?.body?.telephoneNumber;
+
+  if (!telephoneNumber)
+    return res.status(400).json(
+      // {
+      //     result: "ERR",
+      //     description: "There is no phone number in the request.",
+      //     responseCode: "0191001",
+      //   }
+      getResponseJSON("0191001"),
+    );
+
+  if (!validatePhoneNumber(telephoneNumber, countryTemplates))
+    return res.status(400).json(
+      // {
+      //     result: "ERR",
+      //     description: "The phone number has an invalid format.",
+      //     responseCode: "0191000",
+      //   }
+      getResponseJSON("0191000"),
+    );
+  try {
+    // --- Ищем существующий телефон в supervisor__phone ---
+    const phoneRows = await query(
+      `SELECT supervisor__phone_id, supervisor_id, supervisor__phone_confirmed
+         FROM supervisor__phone
+        WHERE supervisor__phone_value = ?`,
+      [phoneDigits],
+    );
+
+    const timestamp = Date.now();
+
+    // ============ СЛУЧАЙ 1: телефон отсутствует ============
+    if (phoneRows.length === 0) {
+      const code = generateAccessCode();
+      const conn = await getConnection();
+
+      let supervisorPhoneId;
+      let newSupervisorId;
+
+      try {
+        await conn.begin();
+
+        // Создаём supervisor
+        const supRes = await conn.query("INSERT INTO supervisor () VALUES ()");
+        newSupervisorId = supRes.insertId;
+
+        // Создаём supervisor__phone
+        const phoneRes = await conn.query(
+          "INSERT INTO supervisor__phone (supervisor__phone_value, supervisor_id) VALUES (?, ?)",
+          [phoneDigits, newSupervisorId],
+        );
+        supervisorPhoneId = phoneRes.insertId;
+
+        // Создаём код
+        await conn.query(
+          "INSERT INTO supervisor__phone__accesscode (supervisor__phone__accesscode_value, supervisor__phone_id) VALUES (?, ?)",
+          [code, supervisorPhoneId],
+        );
+
+        await conn.commit();
+      } catch (e) {
+        await conn.rollback();
+        throw e;
+      } finally {
+        conn.release();
+      }
+
+      // Планируем очистку
+      scheduleCleanup(supervisorPhoneId);
+
+      // Отправляем SMS
+      try {
+        await sendSms(phoneDigits, code);
+      } catch (e) {
+        // await writeLog(
+        //   `SMS send failed: ${e.message}`,
+        //   "smsaero",
+        //   newSupervisorId
+        // );
+        return res.status(502).json(
+          //   {
+          //   result: "ERR",
+          //   description: "SMS service error.",
+          //   responseCode: "0191500",
+          // }
+          getResponseJSON(""),
+        );
+      }
+
+      return res.json({
+        result: "OK",
+        description: "SMS have sent",
+        responseCode: "0190000",
+        timestamp,
+        lifetimeSms,
+      });
+    }
+
+    // ============ СЛУЧАЙ 2: телефон уже есть ============
+    const { supervisor__phone_id, supervisor_id } = phoneRows[0];
+
+    const codeRows = await query(
+      `SELECT supervisor__phone__accesscode_id,
+              supervisor__phone__accesscode_value,
+              supervisor__phone__accesscode_time
+         FROM supervisor__phone__accesscode
+        WHERE supervisor__phone_id = ?`,
+      [supervisor__phone_id],
+    );
+
+    if (codeRows.length > 0) {
+      // Запись есть — проверяем таймер
+      const existing = codeRows[0];
+      const codeTime = new Date(
+        existing.supervisor__phone__accesscode_time,
+      ).getTime();
+      const timeNewSmsRequest = codeTime + lifetimeSms - timestamp;
+
+      if (timeNewSmsRequest > 0) {
+        return res.status(400).json({
+          result: "ERR",
+          description:
+            "The waiting period for requesting a new SMS has not yet expired.",
+          responseCode: "0191002",
+          howMuchTimeLeft: timeNewSmsRequest,
+        });
+      }
+
+      // Время вышло — обновим код
+      const code = generateAccessCode();
+      await query(
+        `UPDATE supervisor__phone__accesscode
+            SET supervisor__phone__accesscode_value = ?,
+                supervisor__phone__accesscode_time = UTC_TIMESTAMP()
+          WHERE supervisor__phone__accesscode_id = ?`,
+        [code, existing.supervisor__phone__accesscode_id],
+      );
+
+      scheduleCleanup(supervisor__phone_id);
+
+      try {
+        await sendSms(phoneDigits, code);
+      } catch (e) {
+        // await writeLog(
+        //   `SMS send failed: ${e.message}`,
+        //   "smsaero",
+        //   supervisor_id
+        // );
+        return res.status(502).json({
+          result: "ERR",
+          description: "SMS service error.",
+          responseCode: "0191500",
+        });
+      }
+
+      return res.json({
+        result: "OK",
+        description: "SMS have sent",
+        responseCode: "0190000",
+        timestamp,
+        lifetimeSms,
+      });
+    } else {
+      // Записи кода нет — создаём новую
+      const code = generateAccessCode();
+      await query(
+        "INSERT INTO supervisor__phone__accesscode (supervisor__phone__accesscode_value, supervisor__phone_id) VALUES (?, ?)",
+        [code, supervisor__phone_id],
+      );
+
+      scheduleCleanup(supervisor__phone_id);
+
+      try {
+        await sendSms(phoneDigits, code);
+      } catch (e) {
+        // await writeLog(
+        //   `SMS send failed: ${e.message}`,
+        //   "smsaero",
+        //   supervisor_id
+        // );
+        return res.status(502).json({
+          result: "ERR",
+          description: "SMS service error.",
+          responseCode: "0191500",
+        });
+      }
+
+      return res.json({
+        result: "OK",
+        description: "SMS have sent",
+        responseCode: "0190000",
+        timestamp,
+        lifetimeSms,
+      });
+    }
+  } catch (e) {
+    console.error("[getSMS] error:", e);
+    return res.status(500).json({
+      result: "ERR",
+      description: "Internal server error.",
+      responseCode: "0191501",
+    });
+  }
+});
+
+// это окончание кода для работы web-morda
 app.post("/api/getTokensForCheck", (req, res, next) => {
   let makeConnectionUpdateUsersReturnJSON = (
     req,

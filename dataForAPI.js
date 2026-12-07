@@ -339,7 +339,12 @@ const responses = [
     responseCode: "0081001",
     discriptionRus: "В параметре conf содержиться не JSON",
   },
-
+{
+    result: "ERR",
+    description: "No user with the ID specified in the token was found",
+    responseCode: "0081002",
+    discriptionRus: "Пользователя с таким id как в токене не обнаружено",
+  },
   {
     result: "OK",
     description: "Configuration transferred",
@@ -417,7 +422,8 @@ const responses = [
     result: "ERR",
     description: "the request requestJSON structure does not match URL",
     responseCode: "0141000",
-    discriptionRus: "Структура requestJSON ответа не соответсвует url-у. Т.е. по данному url-у сервер ждет определенный данные в requestJSON, но этих данных в данном requestJSON нет!",
+    discriptionRus:
+      "Структура requestJSON ответа не соответсвует url-у. Т.е. по данному url-у сервер ждет определенный данные в requestJSON, но этих данных в данном requestJSON нет!",
   },
   {
     result: "ERR",
@@ -471,13 +477,16 @@ const responses = [
     result: "ERR",
     description: "the request requestJSON structure does not match URL",
     responseCode: "0151000",
-    discriptionRus: "Структура requestJSON ответа не соответсвует url-у. Т.е. по данному url-у сервер ждет определенный данные в requestJSON, но этих данных в данном requestJSON нет!",
+    discriptionRus:
+      "Структура requestJSON ответа не соответсвует url-у. Т.е. по данному url-у сервер ждет определенный данные в requestJSON, но этих данных в данном requestJSON нет!",
   },
   {
     result: "ERR",
-    description: "The phone number doesn't look like a phone number. Either there are non-digits, or the length doesn't match the phone number.",
+    description:
+      "The phone number doesn't look like a phone number. Either there are non-digits, or the length doesn't match the phone number.",
     responseCode: "0151001",
-    discriptionRus: "Номер телефона не похож на номер телефона. Либо присутствую нецифры, либо длина не соответвует номеру телефона.",
+    discriptionRus:
+      "Номер телефона не похож на номер телефона. Либо присутствую нецифры, либо длина не соответвует номеру телефона.",
   },
   {
     result: "ERR",
@@ -487,7 +496,8 @@ const responses = [
   },
   {
     result: "ERR",
-    description: "The registration code contains an incorrect number of characters.",
+    description:
+      "The registration code contains an incorrect number of characters.",
     responseCode: "0151003",
     discriptionRus: "Код регистрации содержит неправильное количество символов",
   },
@@ -499,21 +509,27 @@ const responses = [
   },
   {
     result: "ERR",
-    description: "This phone number has already been registered. In this case, we cannot issue you a token.",
+    description:
+      "This phone number has already been registered. In this case, we cannot issue you a token.",
     responseCode: "0151005",
-    discriptionRus: "Такой номер телефона уже был зарегестрирован ранее. В таком случае мы не можем выдать вам токен",
+    discriptionRus:
+      "Такой номер телефона уже был зарегестрирован ранее. В таком случае мы не можем выдать вам токен",
   },
   {
     result: "ERR",
-    description: "There is no registration code for this email address. The registration code has likely expired.",
+    description:
+      "There is no registration code for this email address. The registration code has likely expired.",
     responseCode: "0151006",
-    discriptionRus: "Нет кода регистрации для данного электронного адреса. Скорее всего срок действия кода регистрации истек.",
+    discriptionRus:
+      "Нет кода регистрации для данного электронного адреса. Скорее всего срок действия кода регистрации истек.",
   },
   {
     result: "ERR",
-    description: "The registration code you entered is incorrect. The registration code does not match the email address.",
+    description:
+      "The registration code you entered is incorrect. The registration code does not match the email address.",
     responseCode: "0151007",
-    discriptionRus: "Указан неправильный код регистрации. Код регистрации не соответсвует электронному адресу",
+    discriptionRus:
+      "Указан неправильный код регистрации. Код регистрации не соответсвует электронному адресу",
   },
   {
     result: "ERR",
@@ -584,15 +600,13 @@ const responses = [
   },
   {
     result: "ERR",
-    description:
-      "This request has an invalid body structure.",
+    description: "This request has an invalid body structure.",
     responseCode: "0171000",
     discriptionRus: "В данном запросе неправильная структура тела",
   },
   {
     result: "ERR",
-    description:
-      "ID is not a number",
+    description: "ID is not a number",
     responseCode: "0171001",
     discriptionRus: "ID не является числом",
   },
@@ -607,23 +621,37 @@ const responses = [
     description:
       "The configuration request from the database failed with an error.",
     responseCode: "0171003",
-    discriptionRus:
-      "Запрос конфигурации из базы данных получился с ошибкой",
+    discriptionRus: "Запрос конфигурации из базы данных получился с ошибкой",
   },
   {
     result: "ERR",
-    description:
-      "No configuration was found for this id.",
+    description: "No configuration was found for this id.",
     responseCode: "0171004",
-    discriptionRus:
-      "Для данного id конфигурация не обнаружена",
+    discriptionRus: "Для данного id конфигурация не обнаружена",
   },
   {
     result: "ERR",
-    description:
-      "The configuration extracted from the database is not parsed.",
+    description: "The configuration extracted from the database is not parsed.",
     responseCode: "0171005",
     discriptionRus: "Извлеченная из базы конфигурация не парсится",
+  },
+  {
+    result: "ERR",
+    description: "The phone number has an invalid format.",
+    responseCode: "0191000",
+    discriptionRus: "Номер телефона имеет неправильный формат",
+  },
+  {
+    result: "ERR",
+    description: "There is no phone number in the request.",
+    responseCode: "0191001",
+    discriptionRus: "В запросе отсутствует номер телефона",
+  },
+  {
+    result: "ERR",
+    description: "SMS service error.",
+    responseCode: "0191500",
+    discriptionRus: "Ошибка отправки СМС",
   },
 ];
 
@@ -849,6 +877,11 @@ const requests = [
           valueDescription: "token --- символы",
           ofObligation: true,
         },
+        {
+          name: `newVehicle`,
+          valueDescription: "булевое значение (true false) --- символы",
+          ofObligation: false,
+        }
       ],
     },
     headers: [userAgentHeader],
@@ -968,9 +1001,10 @@ const requests = [
       requestJSON: [
         {
           name: `email`,
-          valueDescription: "символы в соответсвии с правильной структурой email, длиной не более 50 символов",
+          valueDescription:
+            "символы в соответсвии с правильной структурой email, длиной не более 50 символов",
           ofObligation: true,
-        }
+        },
       ],
     },
     headers: [userAgentHeader],
@@ -985,7 +1019,8 @@ const requests = [
       requestJSON: [
         {
           name: `telephoneNumber`,
-          valueDescription: "символы цифр в количестве от 11 до 18 включительно",
+          valueDescription:
+            "символы цифр в количестве от 11 до 18 включительно",
           ofObligation: true,
         },
         {
@@ -1000,9 +1035,10 @@ const requests = [
         },
         {
           name: `email`,
-          valueDescription: "символы в соответсвии с правильной структурой email, длиной не более 50 символов",
+          valueDescription:
+            "символы в соответсвии с правильной структурой email, длиной не более 50 символов",
           ofObligation: true,
-        }
+        },
       ],
     },
     headers: [userAgentHeader],
@@ -1052,6 +1088,24 @@ const requests = [
     },
     headers: [userAgentHeader],
     stepNumber: "017",
+  },
+  {
+    title: "Получение СМС для аутентификации супервизора",
+    method: "POST",
+    uri: "/api/web/getSMS",
+    getParameters: [],
+    body: {
+      requestJSON: [
+        {
+          name: `telephoneNumber`,
+          valueDescription:
+            "Номер телефона в виде +7(999)123-45-67 --- символы",
+          ofObligation: true,
+        },
+      ],
+    },
+    headers: [userAgentHeader],
+    stepNumber: "019",
   },
 ];
 module.exports = { responses, commonTroubles, requests, universalResponses };
